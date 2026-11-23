@@ -33,7 +33,18 @@ Most CI dashboards show only the current state. pipepulse stores pipeline histor
 - **Inline failure logs** — expand a failed job's last N lines without leaving the dashboard
 - **Pulse** — a per-project EKG-style strip of the last 20 runs: failures spike, passing runs are sized by duration
 
-Inspired by [larscom/gitlab-ci-dashboard](https://github.com/larscom/gitlab-ci-dashboard) and [ci-dashboard/gitlab-ci-dashboard](https://github.com/ci-dashboard/gitlab-ci-dashboard). pipepulse adds persistent history, trend analytics, and a premium-grade UI.
+Inspired by [larscom/gitlab-ci-dashboard](https://github.com/larscom/gitlab-ci-dashboard) and [ci-dashboard/gitlab-ci-dashboard](https://github.com/ci-dashboard/gitlab-ci-dashboard). pipepulse adds persistent history and trend analytics.
+
+---
+
+## Engineering highlights
+
+- **The poller is its own deployment.** One replica, separate from the API, so scaling the API never multiplies GitLab traffic. New projects backfill 30 days; syncs are idempotent upserts keyed on GitLab's pipeline IDs.
+- **Polite to GitLab.** Requests are paced by GitLab's `RateLimit-*` headers and honour `Retry-After` instead of running into 429s.
+- **Tested without GitLab.** API, sync and worker tests run on real Postgres, with an in-process fake standing in for the GitLab API.
+- **Released like a product.** Images for amd64 and arm64 and a versioned Helm chart are published to GHCR; CI installs the chart on a kind cluster and smoke-tests it on every push.
+- **Production defaults.** Alembic migrations run as a Helm job on every release; pods run as non-root with a read-only filesystem and no capabilities.
+- **Observable, and history survives config changes.** Prometheus gauges per project include a last-polled timestamp for staleness alerts; projects dropped from the config keep their history until deleted on the dashboard.
 
 ---
 
@@ -49,7 +60,7 @@ Inspired by [larscom/gitlab-ci-dashboard](https://github.com/larscom/gitlab-ci-d
 
 ---
 
-## Features (MVP)
+## Features
 
 - Track GitLab projects (gitlab.com or self-managed) with just a `read_api` token: every accessible project by default, or a chosen list
 - Aggregate pipeline stats: runs, success rate, avg and p90 duration
@@ -67,44 +78,6 @@ Inspired by [larscom/gitlab-ci-dashboard](https://github.com/larscom/gitlab-ci-d
 - Dense list layout (not cards) — more dashboard, less landing page
 - Signature element: **pulse bar** — a row of thin stripes per project, each stripe = one pipeline run
 - Light/dark theme (dark by default); keyboard-accessible; `prefers-reduced-motion` respected
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│  Projects: 6   Active failures: 2   Avg build: 4m 12s   ✓ 94%  │
-├────────────────┬──────────────────────┬────────────┬────────────┤
-│ Project        │ Pulse (last 20)      │ Status     │ Duration   │
-├────────────────┼──────────────────────┼────────────┼────────────┤
-│ api-service    │ ▁▃▂█▂▁▃▂▁▁▂▃▁▂█▂▁▃▂▁│ ✓ success  │ 3m 48s     │
-│ web-frontend   │ ▂▁▃█▁▂▃▁▂▃▁▂▁▃▁▂▁▃▁▂│ ✗ failed   │ 6m 02s     │  ← expanded
-│   └─ test:e2e  │ Error: Cannot find module './auth' ...         │
-│ infra-deploy   │ ▁▁▂▁▃▁▁▂▁▃▁▁▂▁▁▃▁▁▂▁│ ✓ success  │ 1m 15s     │
-└────────────────┴──────────────────────┴────────────┴────────────┘
-```
-
----
-
-## Roadmap
-
-- [x] Project spec & architecture decisions
-- [x] Repo structure, docker-compose (api + postgres)
-- [x] GitLab API client (projects, pipelines, jobs, trace)
-- [x] Data model + migrations
-- [x] Background polling service
-- [x] API endpoints: projects, pipelines, aggregates, job log
-- [x] Seed data for demo mode
-- [x] Frontend: design tokens, dark/light theme
-- [x] Pulse component
-- [x] Summary bar + project list
-- [x] Per-project view (trend chart, fail rate, MTTR)
-- [x] Inline log viewer
-- [x] Pipeline filters, sorting, pagination
-- [x] Configuration through environment variables (token, optional project list)
-- [x] Dockerfiles + Helm chart (tested on a local k3s cluster)
-- [x] CI (GitHub Actions)
-- [x] Frontend-only demo mode (snapshot of the real API)
-- [x] Live demo on [pipepulse.morv.dev](https://pipepulse.morv.dev)
-- [x] Prometheus metrics
-- [x] Published images and Helm chart (GHCR), install tested in CI
 
 ---
 
